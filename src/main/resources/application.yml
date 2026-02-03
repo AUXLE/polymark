@@ -1,0 +1,167 @@
+spring:
+  application:
+    name: momentum-bot
+  
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: UTC
+    default-property-inclusion: non_null
+  
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+# Server Configuration
+server:
+  port: ${SERVER_PORT:8080}
+  compression:
+    enabled: true
+    mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json
+  error:
+    include-message: always
+    include-binding-errors: always
+    include-stacktrace: on_param
+    include-exception: false
+
+# Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,loggers,threaddump,heapdump
+      base-path: /actuator
+      cors:
+        allowed-origins: "*"
+        allowed-methods: GET,POST
+  
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+    
+    metrics:
+      enabled: true
+    
+    loggers:
+      enabled: true
+  
+  metrics:
+    enable:
+      jvm: true
+      system: true
+      http: true
+      logback: true
+      process: true
+    
+    tags:
+      application: ${spring.application.name}
+      environment: ${spring.profiles.active}
+    
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      
+      percentiles:
+        http.server.requests: 0.5, 0.95, 0.99
+      
+      slo:
+        http.server.requests: 100ms, 500ms, 1s, 2s, 5s
+  
+  info:
+    git:
+      mode: full
+    build:
+      enabled: true
+    java:
+      enabled: true
+    env:
+      enabled: true
+
+# Application Info
+info:
+  app:
+    name: ${spring.application.name}
+    description: Algorithmic trading bot for Polymarket prediction markets
+    version: '@project.version@'
+    encoding: '@project.build.sourceEncoding@'
+    java:
+      version: '@java.version@'
+  trading:
+    strategy: momentum-repricing
+    description: Detects directional price momentum with persistence
+
+# Logging Configuration
+logging:
+  level:
+    root: INFO
+    com.polymarket.bot: INFO
+    org.springframework.web: INFO
+    org.springframework.security: INFO
+    org.hibernate: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/momentum-bot.log
+    max-size: 10MB
+    max-history: 30
+
+# SpringDoc OpenAPI Configuration
+springdoc:
+  api-docs:
+    enabled: true
+    path: /api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+  show-actuator: true
+
+# Resilience4j Configuration
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+    
+    instances:
+      polymarketApi:
+        base-config: default
+        failure-rate-threshold: 60
+  
+  ratelimiter:
+    configs:
+      default:
+        limit-for-period: 10
+        limit-refresh-period: 1s
+        timeout-duration: 0
+    
+    instances:
+      polymarketApi:
+        base-config: default
+        limit-for-period: 5
+  
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 1s
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+    
+    instances:
+      polymarketApi:
+        base-config: default
